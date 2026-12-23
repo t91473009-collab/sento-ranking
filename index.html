@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スーパー銭湯ランキング</title>
+<meta name="description" content="スーパー銭湯を、駅ちか・タオル代・サウナ・水風呂・整い椅子・泉質（シルク湯・黒湯・寝湯・壺湯）・岩盤浴・作業スペース・食事で採点し、S〜Dのランクで地図に並べるサイト。配点は自分好みに変えられ、自分の評価も記録できます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1><span class="noren">ゆ</span>スーパー銭湯ランキング</h1>
+      <p>サウナ・泉質・駅ちか・タオル代など10項目で採点して、S〜Dで地図に並べます</p>
+    </div>
+    <div class="acts">
+      <button class="pri" id="addBtn" type="button">＋ 自分で評価する</button>
+      <button id="wBtn" type="button">配点を変える</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabOfficial" aria-selected="true">みんなに公開中のランキング</button>
+    <button type="button" role="tab" id="tabMine" aria-selected="false">自分の評価</button>
+  </div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="名前・エリア・住所で検索" aria-label="検索">
+    <button class="chip" type="button" data-f="ganban" aria-pressed="false">岩盤浴あり</button>
+    <button class="chip" type="button" data-f="work" aria-pressed="false">作業できる</button>
+    <button class="chip" type="button" data-f="fav" aria-pressed="false">シルク湯・黒湯</button>
+    <button class="chip" type="button" data-f="near" aria-pressed="false">駅ちか・送迎</button>
+    <select id="sort" aria-label="並び順">
+      <option value="total">総合順</option><option value="dist">現在地から近い順</option><option value="sauna">サウナ順</option>
+      <option value="bath">温泉順</option><option value="price">安い順</option><option value="access">アクセス順</option><option value="new">新しく評価した順</option>
+    </select>
+  </div>
+  <div class="mode" id="mode">読み込み中…</div>
+  <div class="main">
+    <div id="map" aria-label="銭湯の地図"></div>
+    <div id="list"></div>
+  </div>
+</main>
+
+<section class="guide">
+  <div class="wrap">
+    <h2>ランクの決まり方</h2>
+    <div class="ladder" id="ladder"></div>
+    <div class="grid">
+      <div><b>アクセス</b><ul><li>駅徒歩5分以内で満点、遠いほど下がる</li><li>無料送迎バスがあれば、遠くても9点以上</li></ul></div>
+      <div><b>サウナ</b><ul><li>熱さ・水風呂・空気の良さ・整い椅子の数</li><li>整い椅子は20脚以上で満点</li></ul></div>
+      <div><b>温泉</b><ul><li>浴槽の数と広さ、お風呂の種類</li><li>シルク湯・黒湯は大きく加点。寝湯・壺湯・炭酸泉・露天・天然温泉も加点</li></ul></div>
+      <div><b>自分好みに</b><ul><li>「配点を変える」で項目の重さを変えると、ランキングがその場で並び替わります</li><li>自分の評価はこの端末に保存。書き出して別の端末に移せます</li></ul></div>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap">地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors。料金や設備は変わることがあります。お出かけ前に各施設の公式情報をご確認ください。</div></footer>
+
+<dialog id="dlg">
+  <div class="dh"><h2 id="dTitle">銭湯を評価</h2><span class="live" id="live">-</span></div>
+  <form id="f">
+    <fieldset><legend>基本</legend>
+      <div class="row">
+        <label>名前<input type="text" id="f_name" required></label>
+        <label>エリア・最寄り駅<input type="text" id="f_area" placeholder="例：〇〇駅から徒歩8分"></label>
+        <label>住所<input type="text" id="f_addr" placeholder="例：東京都〇〇区〇〇1-2-3"></label>
+      </div>
+      <div class="locbtns">
+        <button type="button" id="geoAddr">住所から地図の位置を探す</button>
+        <button type="button" id="geoHere">いる場所を使う</button>
+      </div>
+      <p class="hint" id="locMsg">地図に表示するには位置が必要です</p>
+    </fieldset>
+    <fieldset><legend>アクセス・料金</legend>
+      <div class="row">
+        <label>駅から徒歩（分）<input type="number" id="f_walk" min="0" max="120" value="10"></label>
+        <label class="ck"><input type="checkbox" id="f_shuttle">無料送迎バスあり</label>
+        <label>入館料・平日（円）<input type="number" id="f_price" min="0" step="10" value="1000"></label>
+        <label>タオルレンタル（円・無料は0）<input type="number" id="f_towel" min="0" step="10" value="200"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>新しさ・清潔さ</legend>
+      <label>きれい・モダン度 <span class="rv" id="v_fresh"></span><input type="range" id="f_fresh" min="1" max="5" value="3"></label>
+    </fieldset>
+    <fieldset><legend>サウナ</legend>
+      <div class="row">
+        <label>熱さ <span class="rv" id="v_heat"></span><input type="range" id="f_heat" min="1" max="5" value="3"></label>
+        <label>水風呂の良さ <span class="rv" id="v_water"></span><input type="range" id="f_water" min="1" max="5" value="3"></label>
+        <label>整い椅子の数<input type="number" id="f_chairs" min="0" max="200" value="8"></label>
+        <label class="ck"><input type="checkbox" id="f_oxygen">空気が良い（換気良好・外気浴あり）</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>温泉</legend>
+      <div class="row">
+        <label>浴槽の数<input type="number" id="f_baths" min="0" max="40" value="6"></label>
+        <label>広さ <span class="rv" id="v_size"></span><input type="range" id="f_size" min="1" max="5" value="3"></label>
+      </div>
+      <div class="row">
+        <label class="ck"><input type="checkbox" id="f_silk">シルク湯</label>
+        <label class="ck"><input type="checkbox" id="f_kuro">黒湯（ヌルヌル系）</label>
+        <label class="ck"><input type="checkbox" id="f_neyu">寝湯</label>
+        <label class="ck"><input type="checkbox" id="f_tsubo">壺湯</label>
+        <label class="ck"><input type="checkbox" id="f_onsen">天然温泉</label>
+        <label class="ck"><input type="checkbox" id="f_tansan">炭酸泉</label>
+        <label class="ck"><input type="checkbox" id="f_roten">露天風呂</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>設備</legend>
+      <div class="row">
+        <label>岩盤浴<select id="f_ganban"><option value="0">なし</option><option value="1">あり（別料金）</option><option value="2">あり（料金込み）</option></select></label>
+        <label>本・漫画<select id="f_books"><option value="0">なし</option><option value="1">少しある</option><option value="2">充実</option></select></label>
+        <label>作業（コンセント席）<select id="f_work"><option value="0">なし</option><option value="1">少しある</option><option value="2">たくさんある</option></select></label>
+        <label class="ck"><input type="checkbox" id="f_wifi">Wi-Fiあり</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>食事処</legend>
+      <div class="row">
+        <label>おいしさ <span class="rv" id="v_taste"></span><input type="range" id="f_taste" min="1" max="5" value="3"></label>
+        <label>安さ <span class="rv" id="v_cheap"></span><input type="range" id="f_cheap" min="1" max="5" value="3"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>メモ</legend>
+      <textarea id="f_memo" rows="2" placeholder="例：外気浴スペースが広い、土日は混む"></textarea>
+    </fieldset>
+    <div class="df">
+      <button type="button" id="delBtn">削除</button>
+      <div style="display:flex;gap:10px"><button type="button" id="cancel">閉じる</button><button class="pri" type="submit">保存</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="wdlg">
+  <div class="dh"><h2>配点（自分好みに）</h2><span class="live" id="wsum">100</span></div>
+  <form id="wf">
+    <p class="hint">項目の重さを0〜30で決めます。合計がいくつでも、自動で100点満点に直して計算します。設定はこの端末に保存されます。</p>
+    <div id="wrows" style="display:grid;gap:10px;margin-top:12px"></div>
+    <div class="df"><button type="button" id="wreset">初期値に戻す</button><button class="pri" type="submit">閉じる</button></div>
+  </form>
+</dialog>
+
+<dialog id="iodlg">
+  <div class="dh"><h2>自分の評価を移す</h2></div>
+  <form id="iof">
+    <p class="hint">自分の評価はこのブラウザだけに保存されています。ファイルに書き出して、別の端末で読み込めます。</p>
+    <div class="locbtns">
+      <button type="button" id="exportBtn">ファイルに書き出す</button>
+      <label class="mapb" style="cursor:pointer;flex-direction:row">ファイルを読み込む<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+    </div>
+    <p class="hint" id="ioMsg"></p>
+    <div class="df"><span></span><button class="pri" type="submit">閉じる</button></div>
+  </form>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
