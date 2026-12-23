@@ -92,6 +92,7 @@ function card(s) {
       : `<div class="b" title="${c.n} ${v.toFixed(1)}/10"><span>${c.n}</span><i><b style="width:${v * 10}%;background:${barColor(v)}"></b></i><em>${rankOf(v * 10)[1]}</em></div>`; }).join('')}</div>
     <div class="foot">
       ${s.src && /^https:\/\//.test(s.src) ? `<a class="mapb" style="background:var(--soft);color:var(--ink)" href="${esc(s.src)}" target="_blank" rel="noopener">出典</a>` : ''}
+      ${s.src2 && /^https:\/\//.test(s.src2) ? `<a class="mapb" style="background:var(--soft);color:var(--ink)" href="${esc(s.src2)}" target="_blank" rel="noopener">サウナ情報</a>` : ''}
       <a class="mapb" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Googleマップ</a>
       ${s._mine ? `<button type="button" data-ed="${esc(s.id)}">編集</button>` : `<button type="button" data-copy="${esc(s.id)}">自分で評価する</button>`}
     </div>
@@ -127,7 +128,7 @@ function render() {
     if (!has(s.lat) || !has(s.lng)) continue;
     const r = rankOf(s._sc.total);
     const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html: `<div class="pin" style="background:${RCOL[r[2]]}"><span>${r[1]}</span></div>`, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -30]})});
-    m.bindPopup(`<b>${esc(s.name)}</b><br>${r[1]}（${s._sc.total.toFixed(1)}点）<br><a href="#c-${esc(s.id)}" data-jump="${esc(s.id)}">一覧で見る</a>`);
+    m.bindPopup(`<b>${esc(s.name)}</b><br>${r[1]}（${s._sc.total.toFixed(1)}点）${s.approx ? '<br><small>※位置はおおよそ</small>' : ''}<br><a href="#c-${esc(s.id)}" data-jump="${esc(s.id)}">一覧で見る</a>`);
     m.on('click', () => focusCard(s.id, false));
     m.addTo(layer); markers[s.id] = m; pts.push([s.lat, s.lng]);
   }
@@ -146,7 +147,7 @@ function setTab(t) {
 }
 function setMode() {
   $('mode').textContent = tab === 'official'
-    ? `全国 ${official.length}軒。料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。「?」の項目は未調査で、計算から外しています。`
+    ? `全国 ${official.length}軒。料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。サウナ・水風呂の温度は施設の掲示や利用者の記録によるもので、日によって変わります。「?」の項目は未調査で、計算から外しています。`
     : `自分の評価 ${mine.length}軒。このブラウザだけに保存されています。`;
 }
 

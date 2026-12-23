@@ -19,16 +19,18 @@ async function geocode(q) {
     const P = s.pref.replace(/[都府県]$/, "");
     let g = null;
     for (const q of [s.geo, ...(s.geo2 || []), s.addr].filter(Boolean)) { g = await geocode(q); if (g && g.label.includes(P)) break; g = null; }
+    let approx = false;
+    if (!g && s.approx) { g = await geocode(s.approx); if (g && g.label.includes(P)) approx = true; else g = null; }
     console.log(g ? 'OK  ' : 'MISS', s.name, g ? g.label.slice(0, 60) : '');
     items.push({
-      id: s.id, name: s.name, pref: s.pref, area: s.area, addr: s.addr || '', lat: g?.lat ?? null, lng: g?.lng ?? null,
+      id: s.id, name: s.name, pref: s.pref, area: s.area, addr: s.addr || '', lat: g?.lat ?? null, lng: g?.lng ?? null, approx,
       walk: s.walk ?? null, shuttle: !!s.shuttle, price: s.price ?? null, towel: s.towel ?? null,
       fresh: freshOf(s.opened), opened: s.renewal ? null : s.opened ?? null,
-      heat: heatOf(s.saunaT), water: waterOf(s.waterT), saunaT: s.saunaT ?? null, waterT: s.waterT ?? null,
+      heat: s.heat ?? heatOf(s.saunaT), water: waterOf(s.waterT), saunaT: s.saunaT ?? null, waterT: s.waterT ?? null,
       chairs: null, oxygen: s.oxygen ?? null, baths: s.baths ?? null, size: null,
       silk: !!s.silk, kuro: !!s.kuro, neyu: !!s.neyu, tsubo: !!s.tsubo, onsen: !!s.onsen, tansan: !!s.tansan, roten: !!s.roten,
       ganban: s.ganban ?? null, books: s.books ?? null, work: null, wifi: false, taste: null, cheap: null,
-      memo: s.memo, src: s.src,
+      memo: s.memo, src: s.src, src2: s.src2 || null,
     });
   }
   fs.writeFileSync('data/geo-cache.json', JSON.stringify(cache, null, 1));
