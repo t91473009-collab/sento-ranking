@@ -34,5 +34,17 @@ async function geocode(q) {
     });
   }
   fs.writeFileSync('data/geo-cache.json', JSON.stringify(cache, null, 1));
+  writeSeo(items);
   fs.writeFileSync('data/sentos.json', JSON.stringify({updated: '2026-12-23', note: '公開情報から推定', items}, null, 1));
 })();
+
+// 検索エンジン向け：施設一覧をHTMLに直接書き込み、サイトマップを作る
+function writeSeo(items) {
+  const e = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const li = items.map(s => '<li><a href="#s-' + e(s.id) + '">' + e(s.name) + '</a>（' + e(s.pref) + (s.area ? '・' + e(s.area.split('・')[0]) : '') + '）</li>').join('');
+  let h = fs.readFileSync('index.html', 'utf8');
+  h = h.replace(/<!--LIST-->[\s\S]*?<!--\/LIST-->/, () => '<!--LIST--><ul>' + li + '</ul><!--/LIST-->');
+  fs.writeFileSync('index.html', h);
+  const today = new Date().toISOString().slice(0, 10);
+  fs.writeFileSync('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://t91473009-collab.github.io/sento-ranking/</loc><lastmod>' + today + '</lastmod></url>\n</urlset>\n');
+}

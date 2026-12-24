@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://t91473009-collab.github.io/sento-ranking/sitemap.xml
