@@ -13,7 +13,7 @@ const CATS = [
   {k:'access', n:'アクセス', w:12, f:s => { if (s.shuttle) return Math.max(9, has(s.walk) ? (s.walk <= 5 ? 10 : lerp(s.walk, 5, 10, 25, 2)) : 9); return has(s.walk) ? (s.walk <= 5 ? 10 : lerp(s.walk, 5, 10, 25, 2)) : null; }},
   {k:'towel',  n:'タオル',   w:6,  f:s => !has(s.towel) ? null : s.towel <= 0 ? 10 : lerp(s.towel, 100, 8, 400, 1)},
   {k:'fresh',  n:'きれいさ', w:12, f:s => has(s.fresh) ? star(s.fresh) : null},
-  {k:'sauna',  n:'サウナ',   w:18, f:s => mix([
+  {k:'sauna',  n:'サウナ',   w:18, f:s => !has(s.heat) && !has(s.water) ? null : mix([
       [has(s.heat) ? star(s.heat) : null, .3], [has(s.water) ? star(s.water) : null, .3],
       [!has(s.chairs) ? null : s.chairs <= 0 ? 0 : lerp(s.chairs, 1, 3, 20, 10), .25],
       [has(s.oxygen) ? (s.oxygen ? 10 : 3) : null, .15]])},
@@ -35,13 +35,19 @@ try { W = JSON.parse(localStorage.getItem('sento-weights') || '{}'); } catch { W
 CATS.forEach(c => { if (!(c.k in W)) W[c.k] = c.w; });
 const saveW = () => { try { localStorage.setItem('sento-weights', JSON.stringify(W)); } catch {} };
 
-function score(s) {
+// データが少ない店は、平均（PRIOR点）に重み PSEUDO 分だけ寄せる（公開ランキングのみ）
+const PRIOR = 60, PSEUDO = 20, KARI_MAX = 77.9; // 仮（データ5項目未満）の店は A- まで
+function score(s, shrink = false) {
   const parts = {}; let sum = 0, wt = 0, known = 0;
   for (const c of CATS) {
     const v = c.f(s); parts[c.k] = has(v) ? clamp(v) : null;
     if (has(v)) { sum += parts[c.k] * (W[c.k] || 0); wt += (W[c.k] || 0); known++; }
   }
-  return {total: wt ? sum / wt * 10 : 0, parts, known};
+  const raw = wt ? sum / wt * 10 : 0, all = CATS.reduce((a, c) => a + (W[c.k] || 0), 0) || 1;
+  const k = PSEUDO * all / 100, w100 = wt;
+  let total = shrink && wt ? (raw * w100 + PRIOR * k) / (w100 + k) : raw;
+  if (shrink && known < 5) total = Math.min(total, KARI_MAX);
+  return {total, raw, parts, known};
 }
 
 /* ---------- データ ---------- */
@@ -109,7 +115,7 @@ function card(s) {
 function view() {
   const src = tab === 'official' ? official : mine;
   const q = $('q').value.trim().toLowerCase(), so = $('sort').value;
-  let v = src.map(s => ({...s, _mine: tab === 'mine', _sc: score(s), _d: here && has(s.lat) ? km(here, s) : null}));
+  let v = src.map(s => ({...s, _mine: tab === 'mine', _sc: score(s, tab === 'official'), _d: here && has(s.lat) ? km(here, s) : null}));
   if (q) v = v.filter(s => [s.name, s.pref, s.area, s.addr, s.memo].join(' ').toLowerCase().includes(q));
   const pf = $('pref').value; if (pf) v = v.filter(s => (REGION[s.pref] || s.pref) === pf);
   if (filters.has('ganban')) v = v.filter(s => s.ganban > 0);
@@ -159,7 +165,7 @@ function setMode() {
     ? `全国 ${official.length}軒・公開情報からの推定（このランキングについて）`
     : `自分の評価 ${mine.length}軒（保存について）`;
   $('aboutText').textContent = tab === 'official'
-    ? '料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。サウナ・水風呂の温度は施設の掲示や利用者の記録によるもので、日によって変わります。「?」の項目は未調査で、計算から外しています。データが5項目未満の店は「仮」のランクです。各店の「出典」から元の情報を確認できます。'
+    ? '料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。サウナ・水風呂の温度は施設の掲示や利用者の記録によるもので、日によって変わります。「?」の項目は未調査で、計算から外しています。データが5項目未満の店は「仮」のランクです。データが少ない店ほど点数が極端になりやすいため、分かっている項目の配点が少ない店は平均（60点）に少し寄せ、「仮」の店はA-までとしています。各店の「出典」から元の情報を確認できます。'
     : '自分の評価はこのブラウザだけに保存されています。別の端末に移すときは、一覧の下の「自分の評価を書き出す・読み込む」を使ってください。';
 }
 
