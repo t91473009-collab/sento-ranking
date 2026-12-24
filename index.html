@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>スーパー銭湯ランキング</title>
 <meta name="description" content="スーパー銭湯を、駅ちか・タオル代・サウナ・水風呂・整い椅子・泉質（シルク湯・黒湯・寝湯・壺湯）・岩盤浴・作業スペース・食事で採点し、S〜Dのランクで地図に並べるサイト。配点は自分好みに変えられ、自分の評価も記録できます。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="スーパー銭湯ランキング">
+<meta property="og:description" content="サウナ・水風呂の温度、泉質（シルク湯・黒湯・寝湯・壺湯）、駅ちか、タオル代などで全国のスーパー銭湯をS〜Dで採点。地図で探せて、配点は自分好みに変えられます。">
+<meta property="og:url" content="https://t91473009-collab.github.io/sento-ranking/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#22396e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e0492f'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E%E3%82%86%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -26,21 +33,26 @@
 
 <main class="wrap">
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="tabOfficial" aria-selected="true">みんなに公開中のランキング</button>
+    <button type="button" role="tab" id="tabOfficial" aria-selected="true">全国ランキング</button>
     <button type="button" role="tab" id="tabMine" aria-selected="false">自分の評価</button>
   </div>
   <div class="bar">
     <input type="search" id="q" placeholder="名前・エリア・住所で検索" aria-label="検索">
+    <select id="pref" aria-label="地域"><option value="">全国</option></select>
+    <select id="sort" aria-label="並び順">
+      <option value="total">総合順</option><option value="dist">現在地から近い順</option><option value="sauna">サウナ順</option>
+      <option value="bath">温泉順</option><option value="price">安い順</option><option value="access">アクセス順</option><option value="known">データが多い順</option><option value="new">新しく評価した順</option>
+    </select>
+  </div>
+  <div class="chips">
     <button class="chip" type="button" data-f="ganban" aria-pressed="false">岩盤浴あり</button>
     <button class="chip" type="button" data-f="work" aria-pressed="false">作業できる</button>
     <button class="chip" type="button" data-f="fav" aria-pressed="false">シルク湯・黒湯</button>
     <button class="chip" type="button" data-f="near" aria-pressed="false">駅ちか・送迎</button>
-    <select id="sort" aria-label="並び順">
-      <option value="total">総合順</option><option value="dist">現在地から近い順</option><option value="sauna">サウナ順</option>
-      <option value="bath">温泉順</option><option value="price">安い順</option><option value="access">アクセス順</option><option value="new">新しく評価した順</option>
-    </select>
   </div>
-  <div class="mode" id="mode">読み込み中…</div>
+  <div class="presets" id="presets"><span>配点：</span></div>
+  <details class="about"><summary id="mode">読み込み中…</summary><p id="aboutText"></p></details>
+  <div class="mode" id="count" style="font-weight:700;color:var(--ink)"></div>
   <div class="main">
     <div id="map" aria-label="銭湯の地図"></div>
     <div id="list"></div>

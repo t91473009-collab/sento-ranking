@@ -30,6 +30,14 @@ header p{margin:4px 0 0;color:#cfd8ee;font-size:15px}
 .chip{border-radius:999px;font-size:14px;padding:0 14px}
 .chip[aria-pressed=true]{background:var(--ai2);color:#fff;border-color:var(--ai2)}
 select{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px}
+.about{font-size:13px;color:var(--mute);padding-bottom:8px}
+.about summary{cursor:pointer;min-height:32px;padding:4px 0}
+.about p{margin:4px 0 0;max-width:70em}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 10px;font-size:14px;color:var(--mute)}
+.presets button{min-height:36px;border-radius:999px;font-size:14px;padding:0 12px}
+.presets button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.kari{display:inline-block;font-size:11px;font-weight:700;background:#fff;color:var(--ink);border-radius:6px;padding:0 5px;margin-top:3px}
 .mode{font-size:13px;color:var(--mute);padding-bottom:8px}
 
 /* map + list */
@@ -94,3 +102,6 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 .locbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .w{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+
+/* スマホ（最後に置いて上書き） */
+@media(max-width:600px){header h1{font-size:26px}header p{font-size:13px}.chips,.presets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips>*,.presets>*{flex:none}.bar input[type=search]{flex-basis:100%}#map{height:42vh}}

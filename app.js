@@ -62,6 +62,12 @@ if (window.L) {
 
 /* ---------- 一覧 ---------- */
 const filters = new Set();
+const REGION_ORDER = ['北海道','東北','関東','北陸・甲信越','東海','関西','中国・四国','九州・沖縄'];
+const REGION = {};
+[['北海道',['北海道']],['東北',['青森県','岩手県','宮城県','秋田県','山形県','福島県']],['関東',['茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県']],
+ ['北陸・甲信越',['新潟県','富山県','石川県','福井県','山梨県','長野県']],['東海',['岐阜県','静岡県','愛知県','三重県']],['関西',['滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県']],
+ ['中国・四国',['鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県']],['九州・沖縄',['福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県']]]
+ .forEach(([r, ps]) => ps.forEach(p => REGION[p] = r));
 const TAGS = s => [
   s.silk && ['シルク湯', 1], s.kuro && ['黒湯', 1],
   s.shuttle && ['無料送迎バス'], s.towel === 0 && ['タオル無料'], has(s.walk) && s.walk <= 5 && ['駅ちか'],
@@ -82,7 +88,7 @@ function card(s) {
     s._d != null && `ここから ${s._d < 10 ? s._d.toFixed(1) : Math.round(s._d)}km`,
   ].filter(Boolean).join('・');
   return `<article class="c" id="c-${esc(s.id)}">
-    <div class="hd"><div class="rank ${r[2]}">${r[1]}<small>${total.toFixed(1)}点</small></div>
+    <div class="hd"><div class="rank ${r[2]}" title="${!s._mine && s._sc.known < 5 ? 'データが少ないため仮のランクです' : ''}">${r[1]}<small>${total.toFixed(1)}点</small>${!s._mine && s._sc.known < 5 ? '<span class="kari">仮</span>' : ''}</div>
       <div><h3>${esc(s.name)}</h3><div class="sub">${esc([s.pref, s.area].filter(Boolean).join('・'))}</div></div></div>
     <div class="tags">${TAGS(s).map(([t, f]) => `<span class="tag${f ? ' fav' : ''}">${t}</span>`).join('')}</div>
     <div class="sub">${esc(facts)}</div>
@@ -94,6 +100,7 @@ function card(s) {
       ${s.src && /^https:\/\//.test(s.src) ? `<a class="mapb" style="background:var(--soft);color:var(--ink)" href="${esc(s.src)}" target="_blank" rel="noopener">出典</a>` : ''}
       ${s.src2 && /^https:\/\//.test(s.src2) ? `<a class="mapb" style="background:var(--soft);color:var(--ink)" href="${esc(s.src2)}" target="_blank" rel="noopener">サウナ情報</a>` : ''}
       <a class="mapb" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Googleマップ</a>
+      ${s._mine ? '' : `<button type="button" data-share="${esc(s.id)}">リンクをコピー</button>`}
       ${s._mine ? `<button type="button" data-ed="${esc(s.id)}">編集</button>` : `<button type="button" data-copy="${esc(s.id)}">自分で評価する</button>`}
     </div>
   </article>`;
@@ -104,18 +111,20 @@ function view() {
   const q = $('q').value.trim().toLowerCase(), so = $('sort').value;
   let v = src.map(s => ({...s, _mine: tab === 'mine', _sc: score(s), _d: here && has(s.lat) ? km(here, s) : null}));
   if (q) v = v.filter(s => [s.name, s.pref, s.area, s.addr, s.memo].join(' ').toLowerCase().includes(q));
+  const pf = $('pref').value; if (pf) v = v.filter(s => (REGION[s.pref] || s.pref) === pf);
   if (filters.has('ganban')) v = v.filter(s => s.ganban > 0);
   if (filters.has('work')) v = v.filter(s => s.work > 0);
   if (filters.has('fav')) v = v.filter(s => s.silk || s.kuro);
   if (filters.has('near')) v = v.filter(s => (has(s.walk) && s.walk <= 10) || s.shuttle);
   const key = {total: s => s._sc.total, sauna: s => s._sc.parts.sauna ?? -1, bath: s => s._sc.parts.bath ?? -1, access: s => s._sc.parts.access ?? -1,
-    price: s => has(s.price) ? -s.price : -1e9, new: s => s.t || 0, dist: s => s._d == null ? -1e9 : -s._d}[so];
+    price: s => has(s.price) ? -s.price : -1e9, new: s => s.t || 0, dist: s => s._d == null ? -1e9 : -s._d, known: s => s._sc.known * 1000 + s._sc.total}[so];
   v.sort((a, b) => key(b) - key(a));
   return v;
 }
 
 function render() {
   const v = view();
+  $('count').textContent = v.length ? `${v.length}軒を表示中` : '';
   $('list').innerHTML = v.length ? v.map(card).join('')
     : `<div class="empty">${tab === 'mine'
       ? (mine.length ? '条件に合う銭湯がありません' : 'まだ自分の評価はありません。「＋ 自分で評価する」か、各店の「自分で評価する」から追加できます。<br><br><button type="button" id="ioOpen2">別の端末から読み込む</button>')
@@ -147,8 +156,11 @@ function setTab(t) {
 }
 function setMode() {
   $('mode').textContent = tab === 'official'
-    ? `全国 ${official.length}軒。料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。サウナ・水風呂の温度は施設の掲示や利用者の記録によるもので、日によって変わります。「?」の項目は未調査で、計算から外しています。`
-    : `自分の評価 ${mine.length}軒。このブラウザだけに保存されています。`;
+    ? `全国 ${official.length}軒・公開情報からの推定（このランキングについて）`
+    : `自分の評価 ${mine.length}軒（保存について）`;
+  $('aboutText').textContent = tab === 'official'
+    ? '料金・設備・サウナ温度などの公開情報から推定した点数です（実際に入った感想ではありません）。サウナ・水風呂の温度は施設の掲示や利用者の記録によるもので、日によって変わります。「?」の項目は未調査で、計算から外しています。データが5項目未満の店は「仮」のランクです。各店の「出典」から元の情報を確認できます。'
+    : '自分の評価はこのブラウザだけに保存されています。別の端末に移すときは、一覧の下の「自分の評価を書き出す・読み込む」を使ってください。';
 }
 
 /* ---------- 入力フォーム ---------- */
@@ -217,11 +229,18 @@ $('tabMine').addEventListener('click', () => setTab('mine'));
 $('list').addEventListener('click', e => {
   const ed = e.target.closest('[data-ed]'); if (ed) return openForm(mine.find(x => x.id === ed.dataset.ed), true);
   const cp = e.target.closest('[data-copy]'); if (cp) { const o = official.find(x => x.id === cp.dataset.copy); return openForm({...o, memo: ''}, false); }
+  const sh = e.target.closest('[data-share]'); if (sh) {
+    const url = location.origin + location.pathname + '#s-' + sh.dataset.share;
+    history.replaceState(null, '', '#s-' + sh.dataset.share);
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { sh.textContent = 'コピーしました'; }, () => { sh.textContent = 'アドレス欄のURLを共有してください'; });
+    setTimeout(() => { sh.textContent = 'リンクをコピー'; }, 2500); return;
+  }
   if (e.target.closest('#ioOpen,#ioOpen2')) return $('iodlg').showModal();
   const c = e.target.closest('.c'); if (c && !e.target.closest('a,button')) focusCard(c.id.slice(2));
 });
 document.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) { e.preventDefault(); focusCard(j.dataset.jump, false); } });
 $('q').addEventListener('input', render);
+$('pref').addEventListener('change', () => { render.fitted = false; render(); });
 $('sort').addEventListener('change', () => {
   if ($('sort').value === 'dist' && !here) {
     if (!navigator.geolocation) { $('mode').textContent = 'この端末では現在地を使えません'; return; }
@@ -243,9 +262,9 @@ function drawW() {
   sumW();
 }
 const sumW = () => { $('wsum').textContent = '合計 ' + CATS.reduce((a, c) => a + Number(W[c.k]), 0); };
-$('wrows').addEventListener('input', e => { const k = e.target.id.slice(2); W[k] = Number(e.target.value); $('wv_' + k).textContent = W[k]; sumW(); saveW(); render(); });
+$('wrows').addEventListener('input', e => { const k = e.target.id.slice(2); W[k] = Number(e.target.value); $('wv_' + k).textContent = W[k]; sumW(); saveW(); markPreset(); render(); });
 $('wBtn').addEventListener('click', () => { drawW(); $('wdlg').showModal(); });
-$('wreset').addEventListener('click', () => { CATS.forEach(c => W[c.k] = c.w); saveW(); drawW(); render(); });
+$('wreset').addEventListener('click', () => { CATS.forEach(c => W[c.k] = c.w); saveW(); drawW(); markPreset(); render(); });
 $('wf').addEventListener('submit', e => { e.preventDefault(); $('wdlg').close(); });
 
 /* ---------- 書き出し・読み込み ---------- */
@@ -266,9 +285,39 @@ $('importFile').addEventListener('change', async e => {
 });
 $('iof').addEventListener('submit', e => { e.preventDefault(); $('iodlg').close(); });
 
+const PRESETS = [
+  ['バランス', null],
+  ['サウナ重視', {sauna:32,bath:12,access:10,price:8,fresh:10,towel:5,food:5,work:3,ganban:3,books:2}],
+  ['温泉重視', {bath:32,sauna:12,fresh:12,access:10,price:8,towel:5,food:6,work:2,ganban:9,books:2}],
+  ['コスパ重視', {price:26,towel:16,access:12,sauna:14,bath:14,fresh:8,food:6,work:2,ganban:1,books:1}],
+  ['長居・作業', {work:22,books:14,food:14,ganban:12,sauna:10,bath:10,fresh:8,price:5,towel:3,access:2}],
+];
+function markPreset() {
+  document.querySelectorAll('#presets button').forEach((b, i) => {
+    const p = PRESETS[i][1] || Object.fromEntries(CATS.map(c => [c.k, c.w]));
+    b.setAttribute('aria-pressed', CATS.every(c => Number(W[c.k]) === p[c.k]));
+  });
+}
+$('presets').insertAdjacentHTML('beforeend', PRESETS.map(([n], i) => `<button type="button" data-p="${i}" aria-pressed="false">${n}</button>`).join(''));
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  const p = PRESETS[b.dataset.p][1]; CATS.forEach(c => W[c.k] = p ? p[c.k] : c.w);
+  saveW(); markPreset(); render();
+});
+markPreset();
 $('ladder').innerHTML = RANKS.map(([p, n, c]) => `<span class="${c}">${n} ${p ? p + '点〜' : ''}</span>`).join('');
 
 /* ---------- 起動 ---------- */
-fetch('data/sentos.json').then(r => r.json()).then(d => { official = d.items || []; setMode(); render(); })
+function fillPref() {
+  const have = [...new Set(official.map(s => REGION[s.pref] || s.pref))];
+  $('pref').insertAdjacentHTML('beforeend', REGION_ORDER.filter(r => have.includes(r)).map(r => `<option>${esc(r)}</option>`).join(''));
+}
+function openHash() {
+  const m = location.hash.match(/^#s-([\w-]+)$/); if (!m || !official.some(s => s.id === m[1])) return;
+  if (tab !== 'official') setTab('official');
+  setTimeout(() => focusCard(m[1]), 50);
+}
+addEventListener('hashchange', openHash);
+fetch('data/sentos.json').then(r => r.json()).then(d => { official = d.items || []; fillPref(); setMode(); render(); openHash(); })
   .catch(() => { setMode(); render(); });
 }
